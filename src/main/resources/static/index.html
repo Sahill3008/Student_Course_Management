@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Course Management</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; max-width: 800px; margin: 0 auto; background-color: #f4f4f4; }
+        h1, h2 { color: #333; }
+        .container { background: white; padding: 20px; margin-bottom: 20px; border-radius: 5px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        input, button, select { padding: 10px; margin: 5px 0; width: 100%; box-sizing: border-box; }
+        button { background-color: #28a745; color: white; border: none; cursor: pointer; }
+        button:hover { background-color: #218838; }
+        button.delete { background-color: #dc3545; width: auto; padding: 5px 10px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; }
+    </style>
+</head>
+<body>
+
+    <h1>Student Course Management System</h1>
+
+    <!-- 1. Add Student Section -->
+    <div class="container">
+        <h2>Add Student</h2>
+        <input type="text" id="studentName" placeholder="Student Name">
+        <input type="email" id="studentEmail" placeholder="Student Email">
+        <button onclick="addStudent()">Add Student</button>
+    </div>
+
+    <!-- 2. Add Course Section -->
+    <div class="container">
+        <h2>Add Course</h2>
+        <input type="text" id="courseTitle" placeholder="Course Title">
+        <button onclick="addCourse()">Add Course</button>
+    </div>
+
+    <!-- 3. Assign Course Section -->
+    <div class="container">
+        <h2>Assign Course to Student</h2>
+        <div style="display: flex; gap: 10px;">
+            <input type="number" id="assignStudentId" placeholder="Student ID">
+            <input type="number" id="assignCourseId" placeholder="Course ID">
+        </div>
+        <button onclick="assignCourse()">Assign</button>
+    </div>
+
+    <!-- 4. Student List -->
+    <div class="container">
+        <h2>Student List</h2>
+        <button onclick="fetchStudents()" style="background-color: #007bff; margin-bottom: 10px;">Refresh List</button>
+        <table id="studentTable">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Courses</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- Rows included here -->
+            </tbody>
+        </table>
+    </div>
+
+    <!-- 5. Course List (Reference) -->
+    <div class="container">
+        <h2>All Courses (Reference)</h2>
+        <button onclick="fetchCourses()" style="background-color: #007bff; margin-bottom: 10px;">Refresh Courses</button>
+        <ul id="courseList"></ul>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8080';
+
+        // 1. Add Student
+        async function addStudent() {
+            const name = document.getElementById('studentName').value;
+            const email = document.getElementById('studentEmail').value;
+
+            if(!name || !email) return alert("Please fill all fields");
+
+            try {
+                const response = await fetch(`${API_BASE}/students`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, email })
+                });
+                if(response.ok) {
+                    alert('Student Added!');
+                    fetchStudents();
+                    document.getElementById('studentName').value = '';
+                    document.getElementById('studentEmail').value = '';
+                } else {
+                    alert('Error adding student');
+                }
+            } catch (error) {
+                console.error(error);
+            }
+        }
+
+        // 2. Add Course
+        async function addCourse() {
+            const title = document.getElementById('courseTitle').value;
+
+            if(!title) return alert("Please enter course title");
+
+            try {
+                const response = await fetch(`${API_BASE}/courses`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ title })
+                });
+                if(response.ok) {
+                    alert('Course Added!');
+                    fetchCourses();
+                    document.getElementById('courseTitle').value = '';
+                } else {
+                    alert('Error adding course');
+                }
+            } catch (error) {
+                console.error(error);
+            }
+        }
+
+        // 3. Assign Course
+        async function assignCourse() {
+            const sId = document.getElementById('assignStudentId').value;
+            const cId = document.getElementById('assignCourseId').value;
+
+            if(!sId || !cId) return alert("Please enter IDs");
+
+            try {
+                const response = await fetch(`${API_BASE}/students/${sId}/courses/${cId}`, {
+                    method: 'POST'
+                });
+                if(response.ok) {
+                    alert('Course Assigned!');
+                    fetchStudents();
+                } else {
+                    alert('Error assigning course (Check IDs)');
+                }
+            } catch (error) {
+                console.error(error);
+            }
+        }
+
+        // 4. Fetch Students
+        async function fetchStudents() {
+            try {
+                const response = await fetch(`${API_BASE}/students`);
+                const students = await response.json();
+                
+                const tbody = document.querySelector('#studentTable tbody');
+                tbody.innerHTML = '';
+
+                students.forEach(student => {
+                    // Start: courses list string
+                    let courseNames = student.courses.map(c => c.title).join(', ');
+                    
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${student.id}</td>
+                        <td>${student.name}</td>
+                        <td>${student.email}</td>
+                        <td>${courseNames}</td>
+                        <td>
+                            <button class="delete" onclick="deleteStudent(${student.id})">Delete</button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch (error) {
+                console.error(error);
+            }
+        }
+
+        // 5. Delete Student
+        async function deleteStudent(id) {
+            if(!confirm('Are you sure?')) return;
+            
+            try {
+                const response = await fetch(`${API_BASE}/students/${id}`, { method: 'DELETE' });
+                if(response.ok) {
+                    fetchStudents();
+                } else {
+                    alert('Error deleting student');
+                }
+            } catch (error) {
+                console.error(error);
+            }
+        }
+
+        // 6. Fetch Courses
+        async function fetchCourses() {
+            try {
+                const response = await fetch(`${API_BASE}/courses`);
+                const courses = await response.json();
+                
+                const list = document.getElementById('courseList');
+                list.innerHTML = '';
+                courses.forEach(c => {
+                    const li = document.createElement('li');
+                    li.textContent = `ID: ${c.id} - ${c.title}`;
+                    list.appendChild(li);
+                });
+            } catch (error) {
+                console.error(error);
+            }
+        }
+
+        // Initial Load
+        fetchStudents();
+        fetchCourses();
+
+    </script>
+</body>
+</html>
